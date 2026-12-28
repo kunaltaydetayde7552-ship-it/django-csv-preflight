@@ -32,6 +32,42 @@ Try [examples/valid.csv](https://github.com/ramazon07-cmd/django-csv-preflight/b
 | [row_field_counts.csv](https://github.com/ramazon07-cmd/django-csv-preflight/blob/main/examples/row_field_counts.csv) | `python3 -m csvpreflight.cli examples/row_field_counts.csv` | `Line 2: Expected 2 cells; got 1`<br>`Line 3: Expected 2 cells; got 3` |
 | [unclosed_quote.csv](https://github.com/ramazon07-cmd/django-csv-preflight/blob/main/examples/unclosed_quote.csv) | `python3 -m csvpreflight.cli examples/unclosed_quote.csv` | `Line 2: Invalid CSV: unexpected end of data` |
 
+For scripts, use `--format json` instead of the default text output:
+
+```bash
+csv-preflight examples/students.csv --required name --unique student_id --format json
+```
+
+```json
+{
+  "valid": false,
+  "issues": [
+    {"line": 3, "code": "required_blank", "column": "name", "message": "Required value is blank: name"}
+  ]
+}
+```
+
+JSON results are one object on stdout. The `valid` field is `true` only when
+`issues` is empty. Each issue has its physical `line`, stable `code`, nullable
+`column`, and human-readable `message`:
+
+| Code | Meaning |
+| --- | --- |
+| `missing_header` | The file has no header row. |
+| `blank_column_name` | A header cell is blank. |
+| `duplicate_column_name` | A header name occurs more than once. |
+| `missing_column` | A required or unique rule names a column not in the file. |
+| `row_length_mismatch` | A row has a different number of cells than the header. |
+| `required_blank` | A required value is blank or whitespace-only. |
+| `duplicate_value` | A value repeats in a unique column. |
+| `invalid_csv` | The CSV parser rejected the file. |
+| `invalid_value` | A Django model field or custom `checks` rule rejected a non-blank value. |
+
+The `invalid_value` code is used by model-based validation in addition to the
+eight standalone CSV codes. Text output remains the default. File read or
+encoding errors still write their message to stderr, produce no JSON, and exit
+with code `2`.
+
 ## Install
 
 In your project's virtual environment:
@@ -52,6 +88,9 @@ Add `"csvpreflight"` to `INSTALLED_APPS`, then run:
 ```bash
 python manage.py csv_preflight path/to/students.csv --required name --unique student_id
 ```
+
+The Django command supports the same `--format json` option and JSON schema as
+the standalone command.
 
 No models or migrations are needed. The command reads the file and reports issues; it does not import rows or check them against existing database records.
 

@@ -3,6 +3,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 from csvpreflight.cli import add_arguments, check, compile_pattern
 from csvpreflight.model_rules import rules_from_model
+from csvpreflight.output import format_result
 
 
 def get_model(label):
@@ -32,6 +33,11 @@ class Command(BaseCommand):
             issues = check(options["path"], unique=options["unique"], **rules)
         except (OSError, UnicodeError) as exc:
             raise CommandError(f"Could not read CSV: {exc}", returncode=2) from exc
+        if options["format"] == "json":
+            self.stdout.write(format_result(issues, options["format"]))
+            if issues:
+                raise CommandError(f"{len(issues)} issue(s) found.")
+            return
         for issue in issues:
             self.stderr.write(str(issue))
         if issues:
