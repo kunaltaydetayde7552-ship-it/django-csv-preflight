@@ -42,7 +42,8 @@ csv-preflight examples/students.csv --required name --unique student_id --format
 {
   "valid": false,
   "issues": [
-    {"line": 3, "code": "required_blank", "column": "name", "message": "Required value is blank: name"}
+    {"line": 3, "code": "required_blank", "column": "name", "message": "Required value is blank: name"},
+    {"line": 4, "code": "duplicate_value", "column": "student_id", "message": "Duplicate value in student_id (first seen on line 2)"}
   ]
 }
 ```
