@@ -50,24 +50,28 @@ csv-preflight examples/students.csv --required name --unique student_id --format
 
 JSON results are one object on stdout. The `valid` field is `true` only when
 `issues` is empty. Each issue has its physical `line`, stable `code`, nullable
-`column`, and human-readable `message`:
+`column`, and human-readable `message`. For `--unique-together` issues,
+`column` is `null` and the message names the columns:
 
 | Code | Meaning |
 | --- | --- |
 | `missing_header` | The file has no header row. |
 | `blank_column_name` | A header cell is blank. |
 | `duplicate_column_name` | A header name occurs more than once. |
-| `missing_column` | A required or unique rule names a column not in the file. |
+| `missing_column` | A rule names a column not in the file. |
 | `row_length_mismatch` | A row has a different number of cells than the header. |
 | `required_blank` | A required value is blank or whitespace-only. |
 | `duplicate_value` | A value repeats in a unique column. |
 | `invalid_csv` | The CSV parser rejected the file. |
+| `duplicate_combination` | A combination of values repeats in a unique-together group. |
+| `pattern_mismatch` | A value does not match a column's pattern. |
 | `invalid_value` | A Django model field or custom `checks` rule rejected a non-blank value. |
 
-The `invalid_value` code is used by model-based validation in addition to the
-eight standalone CSV codes. Text output remains the default. File read or
-encoding errors still write their message to stderr, produce no JSON, and exit
-with code `2`.
+The first eight codes cover basic CSV validation. The next two apply to
+`--unique-together` and `--pattern`; `invalid_value` is used by model-based
+validation and custom `checks` rules. Text output remains the default. File read
+or encoding errors still write their message to stderr, produce no JSON, and
+exit with code `2`.
 
 ## Install
 

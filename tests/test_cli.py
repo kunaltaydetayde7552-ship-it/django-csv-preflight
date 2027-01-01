@@ -1,8 +1,10 @@
 import io
 import json
+import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from importlib import metadata
+from pathlib import Path
 from unittest.mock import patch
 
 from csvpreflight.cli import main
@@ -75,3 +77,44 @@ class OutputTests(unittest.TestCase):
         self.assertEqual(result, 2)
         self.assertEqual(stdout.getvalue(), "")
         self.assertTrue(stderr.getvalue().startswith("Could not read CSV: "))
+
+    def test_json_with_unique_together_and_pattern(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "students.csv"
+            path.write_text("id,day\nS01,Mon\nS02,Tue\nS02,Tue\n", encoding="utf-8")
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with redirect_stdout(stdout), redirect_stderr(stderr):
+                result = main([str(path), "--format", "json", "--unique-together", "id", "day",
+                               "--pattern", "day", "Mon"])
+        self.assertEqual(result, 1)
+        self.assertEqual(stderr.getvalue(), "")
+        self.assertEqual(json.loads(stdout.getvalue()), {
+            "valid": False,
+            "issues": [
+                {"line": 3, "code": "pattern_mismatch", "column": "day",
+                 "message": "Value does not match the pattern: day"},
+                {"line": 4, "code": "duplicate_combination", "column": None,
+                 "message": "Duplicate values in id, day (first seen on line 3)"},
+                {"line": 4, "code": "pattern_mismatch", "column": "day",
+                 "message": "Value does not match the pattern: day"},
+            ],
+        })
+
+    def test_json_duplicate_headers_identifies_each_column_in_header_order(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "students.csv"
+            path.write_text("id,name,name,id\n", encoding="utf-8")
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with redirect_stdout(stdout), redirect_stderr(stderr):
+                result = main([str(path), "--format", "json"])
+        self.assertEqual(result, 1)
+        self.assertEqual(stderr.getvalue(), "")
+        self.assertEqual(json.loads(stdout.getvalue()), {
+            "valid": False,
+            "issues": [
+                {"line": 1, "code": "duplicate_column_name", "column": "id",
+                 "message": "Duplicate column name: id"},
+                {"line": 1, "code": "duplicate_column_name", "column": "name",
+                 "message": "Duplicate column name: name"},
+            ],
+        })
