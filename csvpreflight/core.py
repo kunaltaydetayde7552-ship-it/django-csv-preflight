@@ -1,5 +1,6 @@
 """Read-only CSV validation."""
 import csv
+import re
 from dataclasses import dataclass
 
 
@@ -12,7 +13,7 @@ class Issue:
         return f"Line {self.line}: {self.message}"
 
 
-def validate(stream, *, required=(), unique=(), unique_together=(), unique_if_present=(), checks=None,
+def validate(stream, *, required=(), unique=(), unique_together=(), patterns=(), unique_if_present=(), checks=None,
              normalize=None):
     """Return issues with physical start-line numbers. Column names are case-sensitive.
 
@@ -20,11 +21,15 @@ def validate(stream, *, required=(), unique=(), unique_together=(), unique_if_pr
     ``checks`` skip columns that are not. ``checks`` maps a column to a function that takes
     a trimmed value, never a blank one, and returns a list of error messages.
     ``unique_together`` is a list of column groups. Their columns must be in the file too.
+    The same goes for ``patterns``, a list of (column, regular expression) pairs.
     """
     required = tuple(dict.fromkeys(required))
     unique = tuple(dict.fromkeys(unique))
     # The order of the columns makes no difference, so "a b" and "b a" are one group.
     unique_together = {frozenset(columns): tuple(columns) for columns in unique_together}.values()
+    compiled = {}
+    for column, regex in patterns:
+        compiled.setdefault(column, []).append(re.compile(regex))
     reader = csv.reader(stream, strict=True)
     issues = []
     line = 1
@@ -50,7 +55,7 @@ def validate(stream, *, required=(), unique=(), unique_together=(), unique_if_pr
                 for column in dict.fromkeys(header)
                 if column in duplicate_columns
             ]
-        for column in sorted(set(required + unique).union(*unique_together) - set(header)):
+        for column in sorted(set(required + unique).union(compiled, *unique_together) - set(header)):
             issues.append(Issue(1, f"Missing column: {column}"))
         if issues:
             return issues
@@ -89,6 +94,10 @@ def validate(stream, *, required=(), unique=(), unique_together=(), unique_if_pr
                 if previous != line:
                     names = ", ".join(columns)
                     issues.append(Issue(line, f"Duplicate values in {names} (first seen on line {previous})"))
+            for column, regexes in compiled.items():
+                value = row[lookup[column]].strip()
+                if value and not all(regex.fullmatch(value) for regex in regexes):
+                    issues.append(Issue(line, f"Value does not match the pattern: {column}"))
             for column, find_errors in checks.items():
                 value = row[lookup[column]].strip()
                 if value:
