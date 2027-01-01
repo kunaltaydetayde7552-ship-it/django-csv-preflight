@@ -1,3 +1,5 @@
+from argparse import SUPPRESS
+
 from django.apps import apps
 from django.core.management.base import BaseCommand, CommandError
 
@@ -19,6 +21,10 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         add_arguments(parser)
+        if parser.allow_abbrev:
+            # These used to abbreviate Django's --force-color before --format was added.
+            parser.add_argument("--f", "--fo", "--for", dest="force_color", action="store_true",
+                                default=SUPPRESS, help=SUPPRESS)
         parser.add_argument("--model", metavar="APP.MODEL", help="Also use the rules of this model, like school.Student")
 
     def handle(self, *args, **options):
