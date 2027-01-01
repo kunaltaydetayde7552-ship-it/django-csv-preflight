@@ -1,7 +1,34 @@
 import io
 import unittest
+from dataclasses import FrozenInstanceError
 
 from csvpreflight.core import Issue, validate
+
+
+class IssueCompatibilityTests(unittest.TestCase):
+    def test_two_argument_construction_and_text(self):
+        for issue in (Issue(2, "message"), Issue(line=2, message="message")):
+            with self.subTest(issue=issue):
+                self.assertEqual((issue.line, issue.message), (2, "message"))
+                self.assertIsNone(issue.code)
+                self.assertIsNone(issue.column)
+                self.assertEqual(str(issue), "Line 2: message")
+                self.assertEqual(repr(issue), "Issue(line=2, message='message')")
+                with self.assertRaises(FrozenInstanceError):
+                    issue.line = 3
+
+    def test_equality_and_hash_use_only_original_fields(self):
+        original = Issue(1, "Missing column: id")
+        generated = validate(io.StringIO("name\nAli\n"), unique=["id"])[0]
+        different_metadata = Issue(1, "Missing column: id", "other_code", "other_column")
+
+        self.assertEqual(original, generated)
+        self.assertEqual(original, different_metadata)
+        self.assertEqual(hash(original), hash(generated))
+        self.assertEqual(hash(original), hash(different_metadata))
+        self.assertEqual(len({original, generated, different_metadata}), 1)
+        self.assertNotEqual(original, Issue(2, "Missing column: id"))
+        self.assertNotEqual(original, Issue(1, "Different message"))
 
 
 class ValidationTests(unittest.TestCase):
@@ -81,3 +108,25 @@ class ValidationTests(unittest.TestCase):
         issues = self.check('id,name\n1,"oops')
         self.assertEqual(issues[0].code, "invalid_csv")
         self.assertIsNone(issues[0].column)
+
+    def test_generated_issue_metadata(self):
+        cases = [
+            ("", {}, "missing_header", None),
+            ("id,\n", {}, "blank_column_name", None),
+            ("id,id\n", {}, "duplicate_column_name", "id"),
+            ("name\n", {"required": ["id"]}, "missing_column", "id"),
+            ("id,name\n1\n", {}, "row_length_mismatch", None),
+            ("id,name\n1,\n", {"required": ["name"]}, "required_blank", "name"),
+            ("id\n1\n1\n", {"unique": ["id"]}, "duplicate_value", "id"),
+            ("id,day\n1,Mon\n1,Mon\n", {"unique_together": [("id", "day")]},
+             "duplicate_combination", None),
+            ("id\ninvalid\n", {"patterns": [("id", r"\d+")]}, "pattern_mismatch", "id"),
+            ("grade\nninth\n", {"checks": {"grade": lambda value: ["not a number"]}},
+             "invalid_value", "grade"),
+            ('id,name\n1,"oops', {}, "invalid_csv", None),
+        ]
+        for text, rules, code, column in cases:
+            with self.subTest(code=code):
+                issues = self.check(text, **rules)
+                self.assertEqual(len(issues), 1)
+                self.assertEqual((issues[0].code, issues[0].column), (code, column))

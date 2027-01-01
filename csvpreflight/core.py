@@ -1,16 +1,17 @@
 """Read-only CSV validation."""
 import csv
 import re
-from dataclasses import dataclass
-from typing import Optional
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True)
 class Issue:
+    """A validation issue, with optional metadata excluded from equality and hashing."""
+
     line: int
     message: str
-    code: str
-    column: Optional[str] = None
+    code: str | None = field(default=None, compare=False, repr=False)
+    column: str | None = field(default=None, compare=False, repr=False)
 
     def __str__(self):
         return f"Line {self.line}: {self.message}"

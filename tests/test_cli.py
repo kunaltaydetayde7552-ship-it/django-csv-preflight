@@ -68,6 +68,15 @@ class OutputTests(unittest.TestCase):
         })
         self.assertEqual(stderr, "")
 
+    def test_json_with_issue_constructed_without_metadata(self):
+        result, stdout, stderr = self.run_main("--format", "json", issues=[Issue(2, "message")])
+        self.assertEqual(result, 1)
+        self.assertEqual(json.loads(stdout), {
+            "valid": False,
+            "issues": [{"line": 2, "code": None, "column": None, "message": "message"}],
+        })
+        self.assertEqual(stderr, "")
+
     def test_json_read_error_keeps_empty_stdout_and_exit_two(self):
         stdout = io.StringIO()
         stderr = io.StringIO()

@@ -73,6 +73,11 @@ validation and custom `checks` rules. Text output remains the default. File read
 or encoding errors still write their message to stderr, produce no JSON, and
 exit with code `2`.
 
+When constructing an `Issue` directly in Python, `code` and `column` default to
+`None`. Equality and hashing continue to use only `line` and `message`. If an
+issue without a code is formatted as JSON, its `code` is `null`; issues returned
+by `validate` always have one of the stable codes above.
+
 ## Install
 
 In your project's virtual environment:
